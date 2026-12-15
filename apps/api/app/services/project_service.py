@@ -35,12 +35,23 @@ async def get_project(db: AsyncSession, project_id: UUID) -> Project:
     return project
 
 
-async def list_projects(db: AsyncSession, skip: int = 0, limit: int = 50) -> list[Project]:
-    """List project workspaces newest first."""
-    result = await db.execute(
-        select(Project).order_by(Project.created_at.desc()).offset(skip).limit(limit)
+async def list_projects(
+    db: AsyncSession, skip: int = 0, limit: int = 50
+) -> list[tuple[Project, int]]:
+    """Return a stable page of workspaces and their document counts in one query."""
+    document_count = (
+        select(func.count())
+        .select_from(Document)
+        .where(Document.project_id == Project.id)
+        .scalar_subquery()
     )
-    return list(result.scalars().all())
+    result = await db.execute(
+        select(Project, document_count)
+        .order_by(Project.created_at.desc(), Project.id.desc())
+        .offset(skip)
+        .limit(limit)
+    )
+    return [(project, count) for project, count in result.tuples()]
 
 
 async def update_project(

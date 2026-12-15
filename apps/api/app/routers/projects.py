@@ -49,7 +49,7 @@ async def list_projects(
 ) -> list[ProjectRead]:
     """List available assessment projects."""
     projects = await svc.list_projects(db, skip=skip, limit=limit)
-    return [_to_read(project, await svc.get_document_count(db, project.id)) for project in projects]
+    return [_to_read(project, count) for project, count in projects]
 
 
 @router.get("/{project_id}", response_model=ProjectRead)

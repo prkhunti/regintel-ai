@@ -302,7 +302,9 @@ Worker code changes require an explicit restart:
 make dev-restart-worker
 ```
 
-Quality commands run in disposable API containers:
+Quality commands run in disposable API containers. Start the stack and run
+`make migrate` before `make test` or `make test-integration`. The integration
+test checks project pagination and document counts in a rolled-back transaction.
 
 ```bash
 make test
@@ -364,6 +366,10 @@ download model weights. Supply your own authorized inputs and replace placeholde
 chunk IDs in `evals/` with IDs from your own index before scoring a dataset.
 Use synthetic documents for shared examples. Keep original documents and
 `data/parsed/` out of Git.
+
+To check the optional tools with synthetic inputs, install `pytest` and
+`pytest-asyncio` in that same Python 3.13 environment and run
+`HF_HUB_OFFLINE=1 python -m pytest tests/document_ingestion -q`.
 
 ## Architecture Notes
 

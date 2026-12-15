@@ -32,6 +32,11 @@ jobs:
           make smoke
           curl -fsS http://127.0.0.1:3000/api/v1/health >/dev/null
           curl -fsS http://127.0.0.1:3000/projects >/dev/null
+      - name: Show service status if the offline run fails
+        if: failure()
+        run: |
+          docker compose -f infra/docker-compose.yaml ps --all
+          docker compose -f infra/docker-compose.yaml logs --tail=40 worker api
       - name: Stop test services
         if: always()
         run: docker compose -f infra/docker-compose.yaml down --volumes
