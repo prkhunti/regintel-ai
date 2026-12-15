@@ -20,6 +20,7 @@ from packages.schemas.common import ProcessingStatus
 
 from ..config import get_settings
 from ..models import Chunk, Document
+from .project_service import get_project
 
 settings = get_settings()
 
@@ -55,7 +56,9 @@ async def create_document(
     payload: DocumentCreate,
     file_path: Path,
 ) -> Document:
+    await get_project(db, payload.project_id)
     doc = Document(
+        project_id=payload.project_id,
         title=payload.title,
         document_type=payload.document_type,
         version=payload.version,
@@ -72,8 +75,14 @@ async def create_document(
     return doc
 
 
-async def get_document(db: AsyncSession, document_id: UUID) -> Document:
-    doc = await db.get(Document, document_id)
+async def get_document(db: AsyncSession, project_id: UUID, document_id: UUID) -> Document:
+    result = await db.execute(
+        select(Document).where(
+            Document.id == document_id,
+            Document.project_id == project_id,
+        )
+    )
+    doc = result.scalar_one_or_none()
     if doc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
     return doc
@@ -81,22 +90,29 @@ async def get_document(db: AsyncSession, document_id: UUID) -> Document:
 
 async def list_documents(
     db: AsyncSession,
+    project_id: UUID,
     skip: int = 0,
     limit: int = 50,
 ) -> list[Document]:
+    await get_project(db, project_id)
     result = await db.execute(
-        select(Document).order_by(Document.created_at.desc()).offset(skip).limit(limit)
+        select(Document)
+        .where(Document.project_id == project_id)
+        .order_by(Document.created_at.desc())
+        .offset(skip)
+        .limit(limit)
     )
     return list(result.scalars().all())
 
 
 async def list_chunks(
     db: AsyncSession,
+    project_id: UUID,
     document_id: UUID,
     skip: int = 0,
     limit: int = 100,
 ) -> list[Chunk]:
-    await get_document(db, document_id)  # 404 if missing
+    await get_document(db, project_id, document_id)  # 404 if missing or outside project
     result = await db.execute(
         select(Chunk)
         .where(Chunk.document_id == document_id)

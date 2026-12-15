@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 
 const LINKS = [
+  { href: "/projects", label: "Projects" },
   { href: "/documents", label: "Documents" },
   { href: "/eval", label: "Evaluation" },
   { href: "/audit", label: "Audit Log" },

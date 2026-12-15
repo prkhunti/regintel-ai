@@ -157,6 +157,7 @@ def _run_pipeline(task: _IngestionTask, doc_uuid: UUID) -> dict:
 
         # ── 6. Audit event ────────────────────────────────────────────────────
         db.add(AuditEvent(
+            project_id=doc.project_id,
             event_type="document_processed",
             resource_type="document",
             resource_id=doc_uuid,

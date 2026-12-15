@@ -12,6 +12,8 @@ import {
 const PAGE_SIZE = 50;
 
 const EVENT_TYPE_LABELS: Record<AuditEventType, string> = {
+  project_created: "Project created",
+  project_updated: "Project updated",
   document_uploaded:    "Document Uploaded",
   document_processed:   "Document Processed",
   query_submitted:      "Query Submitted",
@@ -24,6 +26,8 @@ const EVENT_TYPE_LABELS: Record<AuditEventType, string> = {
 };
 
 const EVENT_TYPE_STYLE: Record<AuditEventType, string> = {
+  project_created: "bg-indigo-50 text-indigo-700 border-indigo-200",
+  project_updated: "bg-indigo-50 text-indigo-700 border-indigo-200",
   document_uploaded:    "bg-blue-50 text-blue-700 border-blue-200",
   document_processed:   "bg-blue-50 text-blue-700 border-blue-200",
   query_submitted:      "bg-purple-50 text-purple-700 border-purple-200",

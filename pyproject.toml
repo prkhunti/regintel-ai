@@ -9,6 +9,20 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.optional-dependencies]
+ingestion = [
+    "docling>=2.87.0",
+    "langchain-community==0.4.1",
+    "langchain-ollama>=1.1.0",
+    "numpy>=1.26",
+    "pgvector>=0.3.5",
+    "psycopg[binary,pool]>=3.3.5",
+    "pydantic>=2.10.6",
+    "ragas>=0.4.3",
+    "semchunk>=3.2.5,<4.0.0",
+    "sentence-transformers>=6.0.1",
+    "transformers>=5.16.1",
+]
+
 api = [
     # ── Web framework ────────────────────────────────────────────────────────
     "fastapi==0.115.0",
@@ -20,15 +34,15 @@ api = [
     "alembic==1.13.3",
     "pgvector==0.3.5",
     # ── Config ───────────────────────────────────────────────────────────────
-    "pydantic==2.9.2",
-    "pydantic-settings==2.5.2",
+    "pydantic==2.10.6",
+    "pydantic-settings==2.10.1",
     # ── Task queue (send only) ────────────────────────────────────────────────
     "celery==5.4.0",
     "redis==5.1.1",
     # ── LLM clients ──────────────────────────────────────────────────────────
-    "openai==1.51.0",
+    "openai==1.109.1",
     "anthropic==0.34.2",
-    # openai 1.51.0 uses httpx proxies= removed in httpx 0.28
+    # Keep the shared client stack on the currently validated httpx release.
     "httpx>=0.27.0,<0.28.0",
     # ── Observability ─────────────────────────────────────────────────────────
     "opentelemetry-api==1.27.0",
@@ -45,8 +59,8 @@ worker = [
     "psycopg2-binary==2.9.9",
     "pgvector==0.3.5",
     # ── Config / schemas ──────────────────────────────────────────────────────
-    "pydantic==2.9.2",
-    "pydantic-settings==2.5.2",
+    "pydantic==2.10.6",
+    "pydantic-settings==2.10.1",
     # ── PDF parsing + OCR ─────────────────────────────────────────────────────
     "pdfplumber==0.11.4",
     "pdf2image==1.17.0",
@@ -56,7 +70,7 @@ worker = [
     # ── Sparse retrieval ──────────────────────────────────────────────────────
     "rank-bm25==0.2.2",
     # ── Embeddings ────────────────────────────────────────────────────────────
-    "openai==1.51.0",
+    "openai==1.109.1",
     "httpx>=0.27.0,<0.28.0",
 ]
 dev = [
@@ -67,10 +81,10 @@ dev = [
     # ── Packages needed for unit + eval tests ─────────────────────────────────
     "rank-bm25==0.2.2",
     "tiktoken==0.8.0",
-    "openai==1.51.0",
+    "openai==1.109.1",
     "httpx>=0.27.0,<0.28.0",
-    "pydantic==2.9.2",
-    "pydantic-settings==2.5.2",
+    "pydantic==2.10.6",
+    "pydantic-settings==2.10.1",
     "sqlalchemy==2.0.35",
     "pgvector==0.3.5",
     # ── Linting / formatting / type-checking ──────────────────────────────────
@@ -79,7 +93,10 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = []   # no Python package to install — only the extras matter
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 # ── Ruff ──────────────────────────────────────────────────────────────────────
 
@@ -106,6 +123,13 @@ explicit_package_bases = true
 # ── Pytest ────────────────────────────────────────────────────────────────────
 
 [tool.pytest.ini_options]
+addopts = ["--import-mode=importlib"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
 testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.3",
+]

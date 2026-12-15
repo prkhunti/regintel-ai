@@ -132,6 +132,7 @@ class SparseRetriever:
         top_k: int = 20,
         document_ids: list[uuid.UUID] | None = None,
         document_type_filter: list[str] | None = None,
+        project_id: uuid.UUID | None = None,
     ) -> list[DenseHit]:
         """Run async sparse retrieval and hydrate hits from the database.
 
@@ -158,7 +159,9 @@ class SparseRetriever:
             return []
 
         chunk_uuids, score_map = _parse_raw_hits(raw)
-        rows = await _fetch_chunks_async(db, chunk_uuids, document_ids, document_type_filter)
+        rows = await _fetch_chunks_async(
+            db, chunk_uuids, document_ids, document_type_filter, project_id
+        )
         hits = _rows_to_hits(rows, score_map)
         return _normalise_and_trim(hits, top_k)
 
@@ -171,6 +174,7 @@ class SparseRetriever:
         top_k: int = 20,
         document_ids: list[uuid.UUID] | None = None,
         document_type_filter: list[str] | None = None,
+        project_id: uuid.UUID | None = None,
     ) -> list[DenseHit]:
         """Run synchronous sparse retrieval and hydrate hits from the database.
 
@@ -197,7 +201,7 @@ class SparseRetriever:
             return []
 
         chunk_uuids, score_map = _parse_raw_hits(raw)
-        rows = _fetch_chunks_sync(db, chunk_uuids, document_ids, document_type_filter)
+        rows = _fetch_chunks_sync(db, chunk_uuids, document_ids, document_type_filter, project_id)
         hits = _rows_to_hits(rows, score_map)
         return _normalise_and_trim(hits, top_k)
 
@@ -223,6 +227,7 @@ def _build_chunk_stmt(
     chunk_uuids: list[uuid.UUID],
     document_ids: list[uuid.UUID] | None,
     document_type_filter: list[str] | None,
+    project_id: uuid.UUID | None = None,
 ):
     from apps.api.app.models.document import Chunk, Document
 
@@ -235,17 +240,19 @@ def _build_chunk_stmt(
         stmt = stmt.where(Chunk.document_id.in_(document_ids))
     if document_type_filter:
         stmt = stmt.where(Document.document_type.in_(document_type_filter))
+    if project_id is not None:
+        stmt = stmt.where(Document.project_id == project_id)
     return stmt
 
 
-async def _fetch_chunks_async(db, chunk_uuids, document_ids, document_type_filter):
-    stmt = _build_chunk_stmt(chunk_uuids, document_ids, document_type_filter)
+async def _fetch_chunks_async(db, chunk_uuids, document_ids, document_type_filter, project_id=None):
+    stmt = _build_chunk_stmt(chunk_uuids, document_ids, document_type_filter, project_id)
     result = await db.execute(stmt)
     return result.all()
 
 
-def _fetch_chunks_sync(db, chunk_uuids, document_ids, document_type_filter):
-    stmt = _build_chunk_stmt(chunk_uuids, document_ids, document_type_filter)
+def _fetch_chunks_sync(db, chunk_uuids, document_ids, document_type_filter, project_id=None):
+    stmt = _build_chunk_stmt(chunk_uuids, document_ids, document_type_filter, project_id)
     return db.execute(stmt).all()
 
 

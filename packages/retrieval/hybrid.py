@@ -99,6 +99,7 @@ class HybridRetriever:
         top_k: int = 10,
         document_ids: list[uuid.UUID] | None = None,
         document_type_filter: list[str] | None = None,
+        project_id: uuid.UUID | None = None,
     ) -> list[DenseHit]:
         """Run dense and sparse retrieval and fuse the outputs.
 
@@ -132,6 +133,7 @@ class HybridRetriever:
             cfg.dense_top_k,
             document_ids,
             document_type_filter,
+            project_id,
         )
         sparse_hits = await self.sparse.search(
             query,
@@ -139,6 +141,7 @@ class HybridRetriever:
             cfg.sparse_top_k,
             document_ids,
             document_type_filter,
+            project_id,
         )
 
         logger.debug(
@@ -158,6 +161,7 @@ class HybridRetriever:
         top_k: int = 10,
         document_ids: list[uuid.UUID] | None = None,
         document_type_filter: list[str] | None = None,
+        project_id: uuid.UUID | None = None,
     ) -> list[DenseHit]:
         """Run dense and sparse retrieval sequentially and fuse the outputs.
 
@@ -181,10 +185,10 @@ class HybridRetriever:
         """
         cfg = self.config
         dense_hits = self.dense.search_sync(
-            query, db, cfg.dense_top_k, document_ids, document_type_filter
+            query, db, cfg.dense_top_k, document_ids, document_type_filter, project_id
         )
         sparse_hits = self.sparse.search_sync(
-            query, db, cfg.sparse_top_k, document_ids, document_type_filter
+            query, db, cfg.sparse_top_k, document_ids, document_type_filter, project_id
         )
         return self._fuse(dense_hits, sparse_hits, top_k)
 

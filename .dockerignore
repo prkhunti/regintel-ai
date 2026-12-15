@@ -16,3 +16,7 @@ venv
 *.log
 data/uploads
 docs/eval-results/*.json
+
+# Local source documents and parser output
+data/parsed/
+tests/fixtures/documents/

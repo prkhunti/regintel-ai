@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Head from "next/head";
+import Link from "next/link";
 import {
   askQuery,
   ApiClientError,
@@ -19,6 +20,8 @@ const EXAMPLE_QUERIES = [
 ];
 
 export default function Home() {
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [projectName, setProjectName] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AnswerPayload | null>(null);
@@ -28,6 +31,8 @@ export default function Home() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    setProjectId(localStorage.getItem("regintel_project_id"));
+    setProjectName(localStorage.getItem("regintel_project_name"));
     getLLMModels()
       .then((catalog) => {
         setModels(catalog.models);
@@ -50,7 +55,7 @@ export default function Home() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const q = query.trim();
-    if (!q || loading) return;
+    if (!q || loading || !projectId) return;
 
     setLoading(true);
     setError(null);
@@ -58,6 +63,7 @@ export default function Home() {
 
     try {
       const data = await askQuery({
+        project_id: projectId,
         user_query: q,
         top_k: 10,
         ...(selection ? { llm: selection } : {}),
@@ -91,6 +97,16 @@ export default function Home() {
 
         {/* Main */}
         <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-10 flex flex-col gap-6">
+          {!projectId ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              Choose an assessment project before asking questions.{" "}
+              <Link href="/projects" className="font-medium underline">Open projects</Link>
+            </div>
+          ) : (
+            <div className="text-xs text-gray-500 text-center">
+              Searching <strong className="text-gray-700">{projectName ?? "selected project"}</strong> only
+            </div>
+          )}
           {/* Hero */}
           <div className="text-center space-y-1">
             <h1 className="text-xl font-bold text-gray-900">Ask your documents</h1>
@@ -144,7 +160,7 @@ export default function Home() {
               />
               <button
                 type="submit"
-                disabled={!query.trim() || loading}
+                disabled={!query.trim() || loading || !projectId}
                 className="absolute right-3 bottom-3 p-1.5 rounded-lg bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                 aria-label="Submit query"
               >

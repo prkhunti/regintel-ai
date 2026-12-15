@@ -15,6 +15,7 @@ from .routers import (
     eval_router,
     health_router,
     llm_router,
+    projects_router,
     query_router,
 )
 
@@ -115,3 +116,4 @@ app.include_router(audit_router, prefix="/api/v1")
 app.include_router(eval_router, prefix="/api/v1")
 app.include_router(health_router, prefix="/api/v1")
 app.include_router(llm_router, prefix="/api/v1")
+app.include_router(projects_router, prefix="/api/v1")

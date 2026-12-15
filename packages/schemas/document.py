@@ -7,6 +7,7 @@ from .common import DocumentType, ProcessingStatus
 
 
 class DocumentCreate(BaseModel):
+    project_id: UUID
     title: str
     document_type: DocumentType
     version: str = "1.0"
@@ -15,6 +16,7 @@ class DocumentCreate(BaseModel):
 
 class DocumentSummary(BaseModel):
     id: UUID
+    project_id: UUID
     title: str
     document_type: DocumentType
     version: str

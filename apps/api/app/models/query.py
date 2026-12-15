@@ -9,6 +9,7 @@ from .base import Base, TimestampMixin, new_uuid
 
 if TYPE_CHECKING:
     from .document import Chunk
+    from .project import Project
     from .response import Response
 
 
@@ -16,9 +17,14 @@ class Query(Base, TimestampMixin):
     __tablename__ = "queries"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("projects.id", ondelete="RESTRICT"), nullable=False
+    )
     user_query: Mapped[str] = mapped_column(Text, nullable=False)
     query_type: Mapped[str] = mapped_column(String(64), nullable=False)
     rewritten_query: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    project: Mapped["Project"] = relationship(back_populates="queries")
 
     retrieval_runs: Mapped[list["RetrievalRun"]] = relationship(
         back_populates="query", cascade="all, delete-orphan"

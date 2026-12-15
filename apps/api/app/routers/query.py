@@ -34,6 +34,7 @@ from ..database import get_db
 from ..models import AuditEvent, Citation, Query, Response, RetrievalRun, RetrievedChunk
 from ..services.answer_service import AnswerGenerator
 from ..services.confidence import ConfidenceScorer
+from ..services.project_service import validate_project_documents
 
 settings = get_settings()
 router = APIRouter(prefix="/query", tags=["query"])
@@ -54,6 +55,7 @@ async def ask(
     4. Return AnswerPayload
     """
     t_start = time.perf_counter()
+    await validate_project_documents(db, payload.project_id, payload.document_ids)
 
     # ── Resolve a safe, allowlisted model selection ───────────────────────────
     try:
@@ -94,6 +96,7 @@ async def ask(
         document_type_filter=[str(t) for t in payload.document_type_filter]
         if payload.document_type_filter
         else None,
+        project_id=payload.project_id,
     )
     reranked_hits = reranker.rerank(payload.user_query, hybrid_hits, top_n=payload.top_k)
     retrieval_ms = int((time.perf_counter() - t_ret) * 1000)
@@ -137,6 +140,7 @@ async def ask(
     # ── Persist ───────────────────────────────────────────────────────────────
     query_record = Query(
         id=uuid.uuid4(),
+        project_id=payload.project_id,
         user_query=payload.user_query,
         query_type=str(payload.query_type),
     )
@@ -196,6 +200,7 @@ async def ask(
     db.add(
         AuditEvent(
             id=uuid.uuid4(),
+            project_id=payload.project_id,
             event_type="answer_generated" if not answer.refused else "answer_refused",
             resource_type="response",
             resource_id=response_record.id,
@@ -250,12 +255,22 @@ async def ask(
 
 
 @router.get("/{query_id}", response_model=QueryRead)
-async def get_query(query_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
-    record = await db.get(Query, query_id)
+async def get_query(
+    query_id: uuid.UUID,
+    project_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+):
+    from sqlalchemy import select
+
+    result = await db.execute(
+        select(Query).where(Query.id == query_id, Query.project_id == project_id)
+    )
+    record = result.scalar_one_or_none()
     if not record:
         raise HTTPException(status_code=404, detail="Query not found")
     return QueryRead(
         id=record.id,
+        project_id=record.project_id,
         user_query=record.user_query,
         query_type=QueryType(record.query_type),
         rewritten_query=record.rewritten_query,

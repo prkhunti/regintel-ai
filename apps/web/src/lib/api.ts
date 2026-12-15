@@ -16,8 +16,37 @@ export type DocumentType =
 
 export type ProcessingStatus = "pending" | "processing" | "complete" | "failed";
 
+export type AssessmentModule =
+  | "tdar"
+  | "cear"
+  | "cybersecurity"
+  | "software_lifecycle"
+  | "ai"
+  | "psur";
+
+export interface Project {
+  id: string;
+  name: string;
+  manufacturer: string;
+  device_name: string;
+  status: "active" | "on_hold" | "complete" | "archived";
+  metadata: Record<string, unknown>;
+  selected_assessment_modules: AssessmentModule[];
+  created_at: string;
+  updated_at: string;
+  document_count: number;
+}
+
+export interface ProjectCreate {
+  name: string;
+  manufacturer: string;
+  device_name: string;
+  selected_assessment_modules?: AssessmentModule[];
+}
+
 export interface DocumentSummary {
   id: string;
+  project_id: string;
   title: string;
   document_type: DocumentType;
   version: string;
@@ -54,6 +83,7 @@ export interface AnswerPayload {
 }
 
 export interface QueryCreate {
+  project_id: string;
   user_query: string;
   top_k?: number;
   document_ids?: string[];
@@ -80,6 +110,8 @@ export interface LLMModelCatalog {
 }
 
 export type AuditEventType =
+  | "project_created"
+  | "project_updated"
   | "document_uploaded"
   | "document_processed"
   | "query_submitted"
@@ -92,6 +124,7 @@ export type AuditEventType =
 
 export interface AuditEvent {
   id: string;
+  project_id: string | null;
   event_type: AuditEventType;
   actor: string | null;
   resource_type: string | null;
@@ -101,6 +134,7 @@ export interface AuditEvent {
 }
 
 export interface AuditEventsParams {
+  project_id?: string;
   event_type?: AuditEventType;
   resource_type?: string;
   resource_id?: string;
@@ -171,6 +205,19 @@ export async function askQuery(payload: QueryCreate): Promise<AnswerPayload> {
   return post<AnswerPayload>("/api/v1/query", payload);
 }
 
+export async function createProject(payload: ProjectCreate): Promise<Project> {
+  return post<Project>("/api/v1/projects", payload);
+}
+
+export async function listProjects(): Promise<Project[]> {
+  const res = await fetch("/api/v1/projects?limit=100");
+  const json = await readJson(res);
+  if (!res.ok) {
+    throw new ApiClientError(apiError(json, res.status, "Could not load projects"));
+  }
+  return json as Project[];
+}
+
 export async function getLLMModels(): Promise<LLMModelCatalog> {
   const res = await fetch("/api/v1/llm/models");
   const json = await readJson(res);
@@ -181,6 +228,7 @@ export async function getLLMModels(): Promise<LLMModelCatalog> {
 }
 
 export async function uploadDocument(
+  projectId: string,
   file: File,
   title: string,
   documentType: DocumentType,
@@ -191,6 +239,7 @@ export async function uploadDocument(
   fd.append("title", title);
   fd.append("document_type", documentType);
   fd.append("version", version);
+  fd.append("project_id", projectId);
 
   const res = await fetch("/api/v1/documents/upload", { method: "POST", body: fd });
   const json = await readJson(res);
@@ -200,8 +249,14 @@ export async function uploadDocument(
   return json as DocumentSummary;
 }
 
-export async function listDocuments(limit = 100, skip = 0): Promise<DocumentSummary[]> {
-  const res = await fetch(`/api/v1/documents?limit=${limit}&skip=${skip}`);
+export async function listDocuments(
+  projectId: string,
+  limit = 100,
+  skip = 0,
+): Promise<DocumentSummary[]> {
+  const res = await fetch(
+    `/api/v1/documents?project_id=${encodeURIComponent(projectId)}&limit=${limit}&skip=${skip}`,
+  );
   const json = await readJson(res);
   if (!res.ok) {
     throw new ApiClientError(apiError(json, res.status, "Could not load documents"));
@@ -209,8 +264,10 @@ export async function listDocuments(limit = 100, skip = 0): Promise<DocumentSumm
   return json as DocumentSummary[];
 }
 
-export async function getDocument(id: string): Promise<DocumentSummary> {
-  const res = await fetch(`/api/v1/documents/${id}`);
+export async function getDocument(projectId: string, id: string): Promise<DocumentSummary> {
+  const res = await fetch(
+    `/api/v1/documents/${id}?project_id=${encodeURIComponent(projectId)}`,
+  );
   const json = await readJson(res);
   if (!res.ok) {
     throw new ApiClientError(apiError(json, res.status, "Could not load document"));
@@ -247,6 +304,7 @@ export async function getHealth(): Promise<HealthReport> {
 
 export async function getAuditEvents(params: AuditEventsParams = {}): Promise<AuditEvent[]> {
   const qs = new URLSearchParams();
+  if (params.project_id) qs.set("project_id", params.project_id);
   if (params.event_type) qs.set("event_type", params.event_type);
   if (params.resource_type) qs.set("resource_type", params.resource_type);
   if (params.resource_id) qs.set("resource_id", params.resource_id);

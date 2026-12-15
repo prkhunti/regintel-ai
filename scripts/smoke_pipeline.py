@@ -46,7 +46,7 @@ def _post_json(url: str, payload: dict[str, Any], timeout: float = 180.0) -> Any
     )
 
 
-def _upload_pdf(url: str, pdf_path: Path) -> dict[str, Any]:
+def _upload_pdf(url: str, pdf_path: Path, project_id: str) -> dict[str, Any]:
     boundary = f"----regintel-{uuid.uuid4().hex}"
     parts: list[bytes] = []
 
@@ -63,6 +63,7 @@ def _upload_pdf(url: str, pdf_path: Path) -> dict[str, Any]:
     add_field("title", "RegIntel pipeline smoke document")
     add_field("document_type", "other")
     add_field("version", "1.0")
+    add_field("project_id", project_id)
     content_type = mimetypes.guess_type(pdf_path.name)[0] or "application/pdf"
     parts.extend(
         [
@@ -107,17 +108,20 @@ def _get_or_ingest_document(
     api_url: str,
     pdf_path: Path,
     timeout_s: int,
+    project_id: str,
 ) -> str:
-    documents = _request_json("GET", f"{api_url}/documents?limit=100")
+    documents = _request_json("GET", f"{api_url}/documents?project_id={project_id}&limit=100")
     complete = [document for document in documents if document.get("status") == "complete"]
     if complete:
         return str(complete[0]["id"])
 
-    uploaded = _upload_pdf(f"{api_url}/documents/upload", pdf_path)
+    uploaded = _upload_pdf(f"{api_url}/documents/upload", pdf_path, project_id)
     document_id = str(uploaded["id"])
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
-        document = _request_json("GET", f"{api_url}/documents/{document_id}")
+        document = _request_json(
+            "GET", f"{api_url}/documents/{document_id}?project_id={project_id}"
+        )
         status = document.get("status")
         if status == "complete":
             if int(document.get("chunk_count", 0)) < 1:
@@ -147,10 +151,21 @@ def main() -> int:
 
     api_url = args.api_url.rstrip("/")
     _wait_for_api(api_url, args.timeout)
-    document_id = _get_or_ingest_document(api_url, args.pdf, args.timeout)
+    project = _post_json(
+        f"{api_url}/projects",
+        {
+            "name": f"Pipeline smoke {uuid.uuid4().hex[:8]}",
+            "manufacturer": "Synthetic test manufacturer",
+            "device_name": "Synthetic test device",
+            "selected_assessment_modules": ["software_lifecycle"],
+        },
+    )
+    project_id = str(project["id"])
+    document_id = _get_or_ingest_document(api_url, args.pdf, args.timeout, project_id)
     result = _post_json(
         f"{api_url}/query",
         {
+            "project_id": project_id,
             "user_query": "What information is stated in this document?",
             "document_ids": [document_id],
             "top_k": 5,
@@ -169,12 +184,15 @@ def main() -> int:
     if not result.get("refused") and not result.get("citations"):
         raise RuntimeError("Non-refusal answer did not include a verified source quotation")
 
-    persisted_query = _request_json("GET", f"{api_url}/query/{result['query_id']}")
+    persisted_query = _request_json(
+        "GET", f"{api_url}/query/{result['query_id']}?project_id={project_id}"
+    )
     if persisted_query.get("id") != result["query_id"]:
         raise RuntimeError("Persisted query could not be read back from the API")
 
     summary = {
         "status": "ok",
+        "project_id": project_id,
         "document_id": document_id,
         "query_id": result["query_id"],
         "response_id": result["response_id"],

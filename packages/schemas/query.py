@@ -8,6 +8,7 @@ from .llm import LLMSelection
 
 
 class QueryCreate(BaseModel):
+    project_id: UUID
     user_query: str
     query_type: QueryType = QueryType.EVIDENCE_EXTRACTION
     document_type_filter: list[DocumentType] | None = None
@@ -18,6 +19,7 @@ class QueryCreate(BaseModel):
 
 class QueryRead(BaseModel):
     id: UUID
+    project_id: UUID
     user_query: str
     query_type: QueryType
     rewritten_query: str | None = None

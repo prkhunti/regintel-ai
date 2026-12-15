@@ -25,6 +25,7 @@ router = APIRouter(prefix="/audit", tags=["audit"])
 
 @router.get("/events", response_model=list[AuditEventRead])
 async def list_audit_events(
+    project_id: Annotated[uuid.UUID | None, Query(description="Filter by project UUID")] = None,
     event_type: Annotated[AuditEventType | None, Query(description="Filter by event type")] = None,
     resource_type: Annotated[
         str | None, Query(description="Filter by resource type (e.g. 'response', 'document')")
@@ -50,6 +51,8 @@ async def list_audit_events(
     """
     stmt = select(AuditEvent).order_by(AuditEvent.created_at.desc())
 
+    if project_id is not None:
+        stmt = stmt.where(AuditEvent.project_id == project_id)
     if event_type is not None:
         stmt = stmt.where(AuditEvent.event_type == str(event_type))
     if resource_type is not None:
@@ -69,6 +72,7 @@ async def list_audit_events(
 
 @router.get("/events/count")
 async def count_audit_events(
+    project_id: Annotated[uuid.UUID | None, Query()] = None,
     event_type: Annotated[AuditEventType | None, Query()] = None,
     resource_type: Annotated[str | None, Query()] = None,
     from_dt: Annotated[datetime | None, Query(alias="from")] = None,
@@ -78,6 +82,8 @@ async def count_audit_events(
     """Return total count matching the same filters as /events."""
     stmt = select(func.count()).select_from(AuditEvent)
 
+    if project_id is not None:
+        stmt = stmt.where(AuditEvent.project_id == project_id)
     if event_type is not None:
         stmt = stmt.where(AuditEvent.event_type == str(event_type))
     if resource_type is not None:

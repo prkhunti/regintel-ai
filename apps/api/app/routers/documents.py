@@ -27,6 +27,7 @@ async def upload_document(
     title: str = Form(...),
     document_type: DocumentType = Form(...),
     version: str = Form(default="1.0"),
+    project_id: UUID = Form(...),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -40,6 +41,7 @@ async def upload_document(
     file_path = await svc.save_upload(file)
 
     payload = DocumentCreate(
+        project_id=project_id,
         title=title,
         document_type=document_type,
         version=version,
@@ -51,6 +53,7 @@ async def upload_document(
     db.add(
         AuditEvent(
             id=_uuid.uuid4(),
+            project_id=project_id,
             event_type="document_uploaded",
             resource_type="document",
             resource_id=doc.id,
@@ -75,10 +78,11 @@ async def upload_document(
 )
 async def reprocess_document(
     document_id: UUID,
+    project_id: UUID,
     db: AsyncSession = Depends(get_db),
 ):
     """Re-trigger ingestion for an existing document (e.g. after a failure)."""
-    doc = await svc.get_document(db, document_id)
+    doc = await svc.get_document(db, project_id, document_id)
     _enqueue_ingestion(str(document_id))
     chunk_count = await svc.get_chunk_count(db, document_id)
     return _to_summary(doc, chunk_count)
@@ -86,11 +90,12 @@ async def reprocess_document(
 
 @router.get("", response_model=list[DocumentSummary])
 async def list_documents(
+    project_id: UUID,
     skip: int = 0,
     limit: int = 50,
     db: AsyncSession = Depends(get_db),
 ):
-    docs = await svc.list_documents(db, skip=skip, limit=limit)
+    docs = await svc.list_documents(db, project_id, skip=skip, limit=limit)
     results = []
     for doc in docs:
         count = await svc.get_chunk_count(db, doc.id)
@@ -101,12 +106,14 @@ async def list_documents(
 @router.get("/{document_id}", response_model=DocumentRead)
 async def get_document(
     document_id: UUID,
+    project_id: UUID,
     db: AsyncSession = Depends(get_db),
 ):
-    doc = await svc.get_document(db, document_id)
+    doc = await svc.get_document(db, project_id, document_id)
     chunk_count = await svc.get_chunk_count(db, document_id)
     return DocumentRead(
         id=doc.id,
+        project_id=doc.project_id,
         title=doc.title,
         document_type=DocumentType(doc.document_type),
         version=doc.version,
@@ -122,11 +129,12 @@ async def get_document(
 @router.get("/{document_id}/chunks", response_model=list[ChunkRead])
 async def list_chunks(
     document_id: UUID,
+    project_id: UUID,
     skip: int = 0,
     limit: int = 100,
     db: AsyncSession = Depends(get_db),
 ):
-    chunks = await svc.list_chunks(db, document_id, skip=skip, limit=limit)
+    chunks = await svc.list_chunks(db, project_id, document_id, skip=skip, limit=limit)
     return [
         ChunkRead(
             id=c.id,
@@ -179,6 +187,7 @@ def _enqueue_ingestion(document_id: str) -> None:
 def _to_summary(doc: Document, chunk_count: int) -> DocumentSummary:
     return DocumentSummary(
         id=doc.id,
+        project_id=doc.project_id,
         title=doc.title,
         document_type=DocumentType(doc.document_type),
         version=doc.version,

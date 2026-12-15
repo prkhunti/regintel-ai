@@ -6,6 +6,8 @@ from pydantic import BaseModel
 
 
 class AuditEventType(StrEnum):
+    PROJECT_CREATED = "project_created"
+    PROJECT_UPDATED = "project_updated"
     DOCUMENT_UPLOADED = "document_uploaded"
     DOCUMENT_PROCESSED = "document_processed"
     QUERY_SUBMITTED = "query_submitted"
@@ -19,6 +21,7 @@ class AuditEventType(StrEnum):
 
 class AuditEventRead(BaseModel):
     id: UUID
+    project_id: UUID | None = None
     event_type: AuditEventType
     actor: str | None = None
     resource_type: str | None = None

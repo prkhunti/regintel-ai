@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import Head from "next/head";
+import Link from "next/link";
 import {
   uploadDocument,
   listDocuments,
@@ -61,6 +62,8 @@ const UPLOAD_CONCURRENCY = 2;
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export default function DocumentsPage() {
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [projectName, setProjectName] = useState<string | null>(null);
   const [docType, setDocType] = useState<DocumentType>("other");
   const [queue, setQueue] = useState<UploadItem[]>([]);
   const [library, setLibrary] = useState<DocumentSummary[]>([]);
@@ -76,17 +79,26 @@ export default function DocumentsPage() {
   // Track which docIds are still polling
   const pollingRef = useRef<Set<string>>(new Set());
 
+  useEffect(() => {
+    setProjectId(localStorage.getItem("regintel_project_id"));
+    setProjectName(localStorage.getItem("regintel_project_name"));
+  }, []);
+
   // ── Library fetch ───────────────────────────────────────────────────────────
   const refreshLibrary = useCallback(async () => {
+    if (!projectId) {
+      setLibraryLoading(false);
+      return;
+    }
     try {
-      const docs = await listDocuments(200);
+      const docs = await listDocuments(projectId, 200);
       setLibrary(docs);
     } catch {
       // non-fatal
     } finally {
       setLibraryLoading(false);
     }
-  }, []);
+  }, [projectId]);
 
   useEffect(() => {
     refreshLibrary();
@@ -121,12 +133,13 @@ export default function DocumentsPage() {
 
   // ── Poll a single document until terminal ──────────────────────────────────
   const pollDocument = useCallback((localId: string, docId: string) => {
+    if (!projectId) return;
     if (pollingRef.current.has(docId)) return;
     pollingRef.current.add(docId);
 
     const tick = async () => {
       try {
-        const doc = await getDocument(docId);
+        const doc = await getDocument(projectId, docId);
         if (doc.status === "complete" || doc.status === "failed") {
           pollingRef.current.delete(docId);
           setQueue((prev) =>
@@ -151,7 +164,7 @@ export default function DocumentsPage() {
     };
 
     setTimeout(tick, 2000);
-  }, [refreshLibrary]);
+  }, [projectId, refreshLibrary]);
 
   // ── Upload all items, then start ingestion polling for each ─────────────────
   //
@@ -162,6 +175,7 @@ export default function DocumentsPage() {
   //   that document, so ingestion tracks run in parallel across all files.
   const runQueue = useCallback(
     async (items: UploadItem[]) => {
+      if (!projectId) return;
       // Mark all as uploading up-front so the user sees the full list immediately
       setQueue((prev) =>
         prev.map((q) =>
@@ -179,7 +193,7 @@ export default function DocumentsPage() {
               .replace(/\.pdf$/i, "")
               .replace(/[/_-]+/g, " ")
               .trim();
-            const doc = await uploadDocument(item.file, title, docType);
+            const doc = await uploadDocument(projectId, item.file, title, docType);
             // Upload done — move to ingesting and start polling immediately
             setQueue((prev) =>
               prev.map((q) =>
@@ -201,7 +215,7 @@ export default function DocumentsPage() {
         Array.from({ length: Math.min(UPLOAD_CONCURRENCY, items.length) }, worker)
       );
     },
-    [docType, pollDocument]
+    [docType, pollDocument, projectId]
   );
 
   // ── File selection helpers ─────────────────────────────────────────────────
@@ -300,6 +314,17 @@ export default function DocumentsPage() {
         <Nav />
 
         <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 flex flex-col gap-8">
+          {!projectId ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              Select or create an assessment project before uploading evidence.{" "}
+              <Link href="/projects" className="font-medium underline">Open projects</Link>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between text-xs text-gray-500">
+              <span>Project: <strong className="text-gray-700">{projectName ?? projectId}</strong></span>
+              <Link href="/projects" className="text-brand-600">Switch project</Link>
+            </div>
+          )}
           {/* ── System health banner ─────────────────────────────────────── */}
           <HealthBanner health={health} loading={healthLoading} />
 
@@ -348,12 +373,14 @@ export default function DocumentsPage() {
               <div className="flex gap-3">
                 <button
                   onClick={() => folderInputRef.current?.click()}
+                  disabled={!projectId}
                   className="text-xs px-4 py-2 rounded-lg bg-brand-600 text-white hover:bg-brand-700 transition-colors font-medium"
                 >
                   Select folder
                 </button>
                 <button
                   onClick={() => fileInputRef.current?.click()}
+                  disabled={!projectId}
                   className="text-xs px-4 py-2 rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-brand-600 hover:text-brand-600 transition-colors"
                 >
                   Select files

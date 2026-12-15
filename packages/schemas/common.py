@@ -27,6 +27,22 @@ class ProcessingStatus(StrEnum):
     FAILED = "failed"
 
 
+class ProjectStatus(StrEnum):
+    ACTIVE = "active"
+    ON_HOLD = "on_hold"
+    COMPLETE = "complete"
+    ARCHIVED = "archived"
+
+
+class AssessmentModule(StrEnum):
+    TDAR = "tdar"
+    CEAR = "cear"
+    CYBERSECURITY = "cybersecurity"
+    SOFTWARE_LIFECYCLE = "software_lifecycle"
+    AI = "ai"
+    PSUR = "psur"
+
+
 class RiskLevel(StrEnum):
     LOW = "low"
     MEDIUM = "medium"

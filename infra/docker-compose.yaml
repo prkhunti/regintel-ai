@@ -138,9 +138,29 @@ services:
     depends_on:
       - api
 
+  vector-db:
+    image: pgvector/pgvector:0.8.6-pg17
+    environment:
+      POSTGRES_DB: regintel
+      POSTGRES_USER: regintel
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-regintel-dev-password}
+    ports:
+      - "5433:5432"
+    volumes:
+      - vector_db_data:/var/lib/postgresql/data
+      - ../database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U regintel -d regintel
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   pgdata:
   redisdata:
   uploads:
   bm25indexes:
   ollamadata:
+  vector_db_data:

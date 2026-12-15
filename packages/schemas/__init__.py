@@ -1,5 +1,12 @@
 from .audit import AuditEventRead, FeedbackCreate, FeedbackRead
-from .common import DocumentType, ProcessingStatus, QueryType, RiskLevel
+from .common import (
+    AssessmentModule,
+    DocumentType,
+    ProcessingStatus,
+    ProjectStatus,
+    QueryType,
+    RiskLevel,
+)
 from .document import (
     ChunkCreate,
     ChunkRead,
@@ -10,6 +17,7 @@ from .document import (
 )
 from .eval import EvalCaseCreate, EvalCaseRead, EvalRunCreate, EvalRunRead
 from .llm import LLMModelCatalog, LLMModelInfo, LLMSelection
+from .project import ProjectCreate, ProjectRead, ProjectUpdate
 from .query import (
     QueryCreate,
     QueryRead,
@@ -25,6 +33,8 @@ from .response import (
 
 __all__ = [
     "DocumentType",
+    "AssessmentModule",
+    "ProjectStatus",
     "QueryType",
     "ProcessingStatus",
     "RiskLevel",
@@ -52,4 +62,7 @@ __all__ = [
     "LLMSelection",
     "LLMModelInfo",
     "LLMModelCatalog",
+    "ProjectCreate",
+    "ProjectRead",
+    "ProjectUpdate",
 ]

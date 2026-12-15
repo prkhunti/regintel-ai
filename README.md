@@ -174,6 +174,7 @@ available through the API:
 curl -X POST http://localhost:8000/api/v1/query \
   -H "Content-Type: application/json" \
   -d '{
+    "project_id": "{project_id}",
     "user_query": "What is the intended use of the device?",
     "top_k": 10,
     "llm": {
@@ -204,28 +205,43 @@ Requests cannot submit credentials or arbitrary base URLs.
 
 ## Upload And Query A Document
 
-From the web application, open **Documents**, upload a PDF, wait until its status
-is **Complete**, return to the home page, select a configured model, and ask a
-question.
+From the web application, open **Projects**, create or select an isolated
+assessment workspace, then open **Documents**, upload a PDF, and wait until its
+status is **Complete**. Return to the home page, select a configured model, and
+ask a question. Retrieval is constrained to the selected project.
 
 The repository includes [`data/sample_docs/test_pdf.pdf`](data/sample_docs/test_pdf.pdf)
 for local testing. If `make qwen-smoke` has already passed, that sample is already
 indexed and does not need to be uploaded again.
 
-Upload through the API:
+Create a project through the API and retain the returned `id`:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/projects \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Example submission",
+    "manufacturer": "Example Medical",
+    "device_name": "Example Device",
+    "selected_assessment_modules": ["software_lifecycle"]
+  }'
+```
+
+Upload through the API using that project ID:
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/documents/upload \
   -F "file=@data/sample_docs/test_pdf.pdf" \
   -F "title=Sample clinical document" \
   -F "document_type=other" \
-  -F "version=1.0"
+  -F "version=1.0" \
+  -F "project_id={project_id}"
 ```
 
 Poll the returned document ID until processing completes:
 
 ```bash
-curl http://localhost:8000/api/v1/documents/{document_id}
+curl "http://localhost:8000/api/v1/documents/{document_id}?project_id={project_id}"
 ```
 
 Local inference speed depends on the host. The API allows up to 120 seconds for
@@ -321,6 +337,17 @@ regintel-ai/
 ├── Makefile                    # Docker-only developer commands
 └── pyproject.toml              # Python dependencies and tool configuration
 ```
+
+## Optional document ingestion experiments
+
+The Docker application runs independently of the research tools under
+`src/document_ingestion/`. For those experiments, use an isolated Python 3.13
+environment and install `python -m pip install -e ".[ingestion]"`. This extra
+includes Docling, transformer models and evaluation libraries. The first run may
+download model weights. Supply your own authorized inputs and replace placeholder
+chunk IDs in `evals/` with IDs from your own index before scoring a dataset.
+Use synthetic documents for shared examples. Keep original documents and
+`data/parsed/` out of Git.
 
 ## Architecture Notes
 

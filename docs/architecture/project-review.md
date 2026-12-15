@@ -1,4 +1,56 @@
-# Architecture review and improvement roadmap
+# Architecture review and agentic assessment roadmap
+
+## Current architecture map (2026-09-08)
+
+### Reusable evidence engine
+
+- The asynchronous ingestion path persists uploads, parses PDFs with OCR
+  fallback, creates section-aware chunks, embeds them, stores them in
+  PostgreSQL/pgvector, and writes per-document BM25 indexes.
+- Retrieval already supports dense and lexical candidates, reciprocal-rank
+  fusion, optional cross-encoder reranking, grounded structured generation,
+  literal quotation verification, confidence/risk scoring, and audit records.
+- A second Docling-based evidence path provides canonical conversion,
+  provenance-preserving token-bounded chunking, lifecycle/version handling,
+  pgvector indexing, retrieval/reranking CLIs, and retrieval/RAG evaluation.
+- Provider-neutral LLM adapters and version-controlled grounded-answer prompts
+  can remain shared infrastructure for chat and future workflows.
+
+### Refactoring required
+
+- The two ingestion implementations should converge behind one Evidence Engine
+  contract after project scoping is proven; replacing either one immediately
+  would create unnecessary regression risk.
+- Project evidence and common regulatory knowledge need explicit source scopes
+  and independently controlled lifecycle/indexing policies.
+- The current request handler assembles retrieval and answer generation
+  directly. Assessment workflows should consume application services rather
+  than reuse HTTP handlers.
+
+### Missing platform capabilities
+
+- Reusable assessment definitions, runs, sections, responses, evidence
+  references, findings, and reviewer decisions.
+- Persisted controlled workflows, starting with Software Lifecycle, plus an
+  orchestrator for dependencies, retries, cancellation, and progress.
+- Structural report-template mappings and deterministic DOCX rendering from
+  approved responses.
+- Human review screens and a three-pane project workspace.
+
+### Implemented first step
+
+Project workspaces now own documents and queries. Project predicates are
+applied to both dense and sparse retrieval, document filters are membership
+checked, and project-scoped checksum uniqueness allows the same reference file
+in different submissions. See ADR 0004.
+
+### Target shape
+
+RegIntel remains a modular monolith: `apps/api`, `apps/worker`, and `apps/web`
+host delivery concerns, while shared evidence, knowledge, assessment,
+orchestration, template, findings, chat, audit, and evaluation modules hold the
+domain logic. Specialist workflows share typed infrastructure but retain their
+own controlled graphs and prompts.
 
 ## Assessment
 

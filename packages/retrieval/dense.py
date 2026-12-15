@@ -97,6 +97,7 @@ class DenseRetriever:
         top_k: int = 20,
         document_ids: list[uuid.UUID] | None = None,
         document_type_filter: list[str] | None = None,
+        project_id: uuid.UUID | None = None,
     ) -> list[DenseHit]:
         """Run async nearest-neighbour search over embedded chunks.
 
@@ -119,7 +120,7 @@ class DenseRetriever:
             Ranked dense retrieval hits sorted by descending similarity.
         """
         query_vec = self.embedder.embed_single(query)
-        stmt = self._build_stmt(query_vec, top_k, document_ids, document_type_filter)
+        stmt = self._build_stmt(query_vec, top_k, document_ids, document_type_filter, project_id)
         result = await db.execute(stmt)
         return self._to_hits(result.all())
 
@@ -132,6 +133,7 @@ class DenseRetriever:
         top_k: int = 20,
         document_ids: list[uuid.UUID] | None = None,
         document_type_filter: list[str] | None = None,
+        project_id: uuid.UUID | None = None,
     ) -> list[DenseHit]:
         """Run synchronous nearest-neighbour search.
 
@@ -154,7 +156,7 @@ class DenseRetriever:
             Ranked dense retrieval hits sorted by descending similarity.
         """
         query_vec = self.embedder.embed_single(query)
-        stmt = self._build_stmt(query_vec, top_k, document_ids, document_type_filter)
+        stmt = self._build_stmt(query_vec, top_k, document_ids, document_type_filter, project_id)
         result = db.execute(stmt)
         return self._to_hits(result.all())
 
@@ -166,6 +168,7 @@ class DenseRetriever:
         top_k: int,
         document_ids: list[uuid.UUID] | None,
         document_type_filter: list[str] | None,
+        project_id: uuid.UUID | None = None,
     ):
         # Import here to keep module importable without a live DB connection
         from apps.api.app.models.document import Chunk, Document
@@ -184,6 +187,8 @@ class DenseRetriever:
             stmt = stmt.where(Chunk.document_id.in_(document_ids))
         if document_type_filter:
             stmt = stmt.where(Document.document_type.in_(document_type_filter))
+        if project_id is not None:
+            stmt = stmt.where(Document.project_id == project_id)
 
         # Order by distance ASC (closest first) — same as score DESC
         stmt = stmt.order_by(distance_col).limit(top_k)

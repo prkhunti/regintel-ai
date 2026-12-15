@@ -75,3 +75,9 @@ docs/eval-results/*.csv
 *.bak
 *.tmp
 .cache/
+reports/
+uv.lock
+
+# Local source documents and parser output
+data/parsed/
+tests/fixtures/documents/
