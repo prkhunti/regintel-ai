@@ -1,3 +1,5 @@
+name: regintel-ai
+
 services:
 
   # ── Postgres + pgvector ──────────────────────────────────────────────────────
@@ -11,7 +13,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-regintel}"]
       interval: 10s
@@ -25,7 +27,7 @@ services:
     volumes:
       - redisdata:/data
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -40,7 +42,7 @@ services:
     volumes:
       - ollamadata:/root/.ollama
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 5s
@@ -81,7 +83,7 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -128,24 +130,24 @@ services:
       context: ..
       dockerfile: infra/docker/Dockerfile.web
     restart: unless-stopped
-    env_file: ../.env
     environment:
       # API_URL is baked into the image via Dockerfile ENV.
       # Override here only if you point the web container at a different API host.
       API_URL: http://api:8000
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       - api
 
   vector-db:
+    profiles: ["ingestion"]
     image: pgvector/pgvector:0.8.6-pg17
     environment:
       POSTGRES_DB: regintel
       POSTGRES_USER: regintel
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-regintel-dev-password}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - vector_db_data:/var/lib/postgresql/data
       - ../database/init:/docker-entrypoint-initdb.d:ro

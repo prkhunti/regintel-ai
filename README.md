@@ -3,6 +3,7 @@
 Audit-ready clinical document intelligence with evidence-grounded answers and a
 real, no-API-key local Qwen test path.
 
+[![CI](https://github.com/prkhunti/regintel-ai/actions/workflows/ci.yaml/badge.svg)](https://github.com/prkhunti/regintel-ai/actions/workflows/ci.yaml)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](infra/docker-compose.yaml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -103,6 +104,33 @@ models and embedding backends are configured independently.
 Model availability is configuration-driven. A model may be visible but marked
 unavailable until its provider credential or trusted endpoint is configured.
 
+## Quick Start: Offline Mock
+
+Use Docker Compose v2 with `--wait` support and Make. [Download the ZIP](https://github.com/prkhunti/regintel-ai/archive/refs/heads/main.zip)
+and open `regintel-ai-main`, or clone the repository.
+
+```bash
+git clone https://github.com/prkhunti/regintel-ai.git
+cd regintel-ai
+```
+
+Run the application without a model download or provider key.
+
+```bash
+make env
+make up-build
+make migrate
+make smoke
+```
+
+The smoke test creates an isolated project, uploads the sample PDF and waits for
+the worker to index it. It queries the mock provider and reads the saved query
+back. Look for `"status": "ok"` and the project ID. Open [Projects](http://localhost:3000/projects)
+to inspect the workspace. Use `make down` to stop services while keeping your data.
+
+Compose now uses the `regintel-ai` project name. If upgrading, set
+`COMPOSE_PROJECT_NAME` to your previous project name to reuse its volumes.
+
 ## Quick Start: Real Local Qwen
 
 ### Prerequisites
@@ -116,8 +144,6 @@ RegIntel AI runs entirely through Docker Compose; Python and Node do not need to
 be installed on the host.
 
 ```bash
-git clone https://github.com/prkhunti/regintel-ai.git
-cd regintel-ai
 make env
 make qwen-up
 make qwen-smoke
@@ -148,21 +174,6 @@ make qwen-down
 
 Use `make down-v` only when you also want to delete local database, Redis, upload,
 index, and model volumes.
-
-## Fast Start: Offline Mock
-
-For UI/API inspection without downloading a model or configuring a provider:
-
-```bash
-make env
-make up-build
-make migrate
-```
-
-The default selection is `mock::mock` with deterministic local responses. The
-feature-hashing embedder also requires no API key. This path exercises routing,
-persistence, document workflows, audit events, and the web application; it does
-not represent real model or semantic-retrieval quality.
 
 ## Select A Provider And Model
 
@@ -339,6 +350,11 @@ regintel-ai/
 ```
 
 ## Optional document ingestion experiments
+
+The optional vector database starts with
+`docker compose --env-file .env -f infra/docker-compose.yaml --profile ingestion up -d vector-db`.
+It uses host port `5434`, separate from the application database on `5433`.
+Stop it with `docker compose -f infra/docker-compose.yaml --profile ingestion stop vector-db`.
 
 The Docker application runs independently of the research tools under
 `src/document_ingestion/`. For those experiments, use an isolated Python 3.13

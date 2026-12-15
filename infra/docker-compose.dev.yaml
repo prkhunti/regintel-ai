@@ -58,7 +58,7 @@ services:
     environment:
       # next.config.js reads API_URL at runtime for the /api/* rewrite.
       API_URL: http://api:8000
-    # CMD is inherited from Dockerfile.web.dev: npm install && npm run dev
+    # CMD is inherited from Dockerfile.web.dev: npm ci && npm run dev
 
 volumes:
   web_dev_node_modules:

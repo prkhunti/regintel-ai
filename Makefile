@@ -1,16 +1,17 @@
 .PHONY: help \
         env \
         up up-build down down-v build logs logs-api logs-worker \
-        qwen-up qwen-pull qwen-down qwen-logs qwen-smoke \
+        qwen-up qwen-pull qwen-down qwen-logs qwen-smoke smoke \
         dev dev-build dev-down dev-logs dev-logs-api dev-logs-worker dev-restart-worker \
         migrate migrate-new db-shell redis-cli shell-api \
         test test-unit test-integration test-eval \
         lint format typecheck eval clean
 
-COMPOSE     := docker compose -f infra/docker-compose.yaml
-COMPOSE_DEV := docker compose -f infra/docker-compose.yaml \
+ENV_FILE    := $(if $(wildcard .env),.env,.env.example)
+COMPOSE     := docker compose --env-file $(ENV_FILE) -f infra/docker-compose.yaml
+COMPOSE_DEV := $(COMPOSE) \
                               -f infra/docker-compose.dev.yaml
-COMPOSE_QWEN := docker compose -f infra/docker-compose.yaml --profile local-llm
+COMPOSE_QWEN := $(COMPOSE) --profile local-llm
 RUN_API      := $(COMPOSE) run --no-deps --rm -T \
                             -v "$(CURDIR):/workspace" -w /workspace api
 QWEN_MODEL  ?= qwen2.5:1.5b-instruct
@@ -33,13 +34,13 @@ up: ## Start all services detached (uses pre-built images)
 	$(COMPOSE) up -d
 
 up-build: ## Rebuild images then start all services
-	$(COMPOSE) up -d --build
+	$(COMPOSE) up -d --build --wait
 
 down: ## Stop all services
 	$(COMPOSE) down
 
 down-v: ## Stop all services and remove volumes (destructive — wipes DB data)
-	$(COMPOSE) down -v
+	$(COMPOSE_QWEN) down -v
 
 build: ## Build all Docker images
 	$(COMPOSE) build
@@ -61,11 +62,14 @@ qwen-pull: ## Pull the configured free/local Qwen model into Ollama
 qwen-up: qwen-pull ## Build and start the complete stack with local Qwen
 	LLM_PROVIDER=ollama LLM_MODEL=$(QWEN_MODEL) \
 	EMBEDDING_PROVIDER=hashing EMBEDDING_MODEL=feature-hashing-v1 \
-	$(COMPOSE_QWEN) up -d --build db redis api worker web
+	$(COMPOSE_QWEN) up -d --build --wait db redis api worker web
 	$(COMPOSE_QWEN) exec -T api alembic upgrade head
 
 qwen-smoke: ## Upload, ingest, retrieve, and answer with the running Qwen stack
-	python3 scripts/smoke_pipeline.py --provider ollama --model $(QWEN_MODEL)
+	$(COMPOSE_QWEN) exec -T -w /app api python scripts/smoke_pipeline.py --provider ollama --model $(QWEN_MODEL)
+
+smoke: ## Exercise upload, ingestion, retrieval and persistence with the offline mock
+	$(COMPOSE) exec -T -w /app api python scripts/smoke_pipeline.py --provider mock --model mock
 
 qwen-logs: ## Tail API, worker, and Ollama logs
 	$(COMPOSE_QWEN) logs -f api worker ollama
@@ -77,7 +81,7 @@ qwen-down: ## Stop the Qwen stack without deleting data or model volumes
 dev: ## Start dev stack (bind-mounted source, uvicorn --reload, next dev)
 	$(COMPOSE_DEV) up -d --build
 
-dev-build: ## Rebuild dev images then start dev stack
+dev-build: ## Rebuild development images
 	$(COMPOSE_DEV) build
 
 dev-down: ## Stop dev stack
@@ -97,7 +101,7 @@ dev-restart-worker: ## Restart worker after code changes (no hot reload in worke
 
 # ── Database ─────────────────────────────────────────────────────────────────
 migrate: ## Run database migrations (works against prod or dev stack)
-	$(COMPOSE) exec api alembic upgrade head
+	$(COMPOSE) exec -T api alembic upgrade head
 
 migrate-new: ## Create a new migration (usage: make migrate-new MSG="add table")
 	$(COMPOSE) exec api alembic revision --autogenerate -m "$(MSG)"

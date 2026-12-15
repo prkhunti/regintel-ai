@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate configuration and start the offline stack
+        run: |
+          make env
+          docker compose -f infra/docker-compose.yaml --profile "*" config --quiet
+          docker compose -f infra/docker-compose.yaml -f infra/docker-compose.dev.yaml config --quiet
+          make up-build
+          make migrate
+      - name: Check the API and retrieval packages
+        run: |
+          make lint
+          make typecheck
+          make test
+      - name: Verify PDF ingestion, query persistence and web proxy
+        run: |
+          make smoke
+          curl -fsS http://127.0.0.1:3000/api/v1/health >/dev/null
+          curl -fsS http://127.0.0.1:3000/projects >/dev/null
+      - name: Stop test services
+        if: always()
+        run: docker compose -f infra/docker-compose.yaml down --volumes

@@ -175,8 +175,8 @@ def main() -> int:
     )
 
     selected = result.get("llm", {})
-    if selected.get("provider") != args.provider:
-        raise RuntimeError(f"Unexpected provider in response: {selected}")
+    if (selected.get("provider"), selected.get("model")) != (args.provider, args.model):
+        raise RuntimeError(f"Unexpected provider or model in response: {selected}")
     if not result.get("query_id") or not result.get("response_id"):
         raise RuntimeError("Pipeline did not persist query and response identifiers")
     if not result.get("answer") and not result.get("refused"):

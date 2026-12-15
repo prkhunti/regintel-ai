@@ -391,7 +391,6 @@ export default function DocumentsPage() {
               <input
                 ref={folderInputRef}
                 type="file"
-                // @ts-expect-error webkitdirectory is non-standard
                 webkitdirectory="true"
                 multiple
                 accept=".pdf"
