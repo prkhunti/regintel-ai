@@ -1,6 +1,10 @@
+from __future__ import annotations
+
+import logging
 import uuid as _uuid
 from uuid import UUID
 
+from celery import Celery
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,7 +21,9 @@ from ..database import get_db
 from ..models import AuditEvent, Document
 from ..services import document_service as svc
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
+_queue = Celery(broker=settings.celery_broker_url)
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 
@@ -48,8 +54,6 @@ async def upload_document(
         source_filename=file.filename or file_path.name,
     )
     doc = await svc.create_document(db, payload, file_path)
-    await db.commit()
-
     db.add(
         AuditEvent(
             id=_uuid.uuid4(),
@@ -66,7 +70,8 @@ async def upload_document(
         )
     )
 
-    # Fire ingestion task
+    # Commit the document and audit record before the worker can fetch them.
+    await db.commit()
     _enqueue_ingestion(str(doc.id))
 
     chunk_count = 0  # not yet processed
@@ -169,19 +174,16 @@ def _validate_upload(file: UploadFile) -> None:
 
 def _enqueue_ingestion(document_id: str) -> None:
     try:
-        import os
-
-        from celery import Celery
-
-        app = Celery(broker=os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0"))
-        app.send_task("tasks.ingestion.ingest_document", args=[document_id], queue="ingestion")
+        _queue.send_task("tasks.ingestion.ingest_document", args=[document_id], queue="ingestion")
     except Exception as exc:
-        # Log but don't fail the HTTP response — the user can re-trigger via /process
-        import logging
-
-        logging.getLogger(__name__).error(
-            "Failed to enqueue ingestion for %s: %s", document_id, exc
+        logger.error(
+            "ingestion.enqueue_failed",
+            extra={"document_id": document_id, "error_type": type(exc).__name__},
         )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Document {document_id} is saved. Retry processing when the queue is available.",
+        ) from exc
 
 
 def _to_summary(doc: Document, chunk_count: int) -> DocumentSummary:

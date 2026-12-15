@@ -123,6 +123,7 @@ make migrate
 make smoke
 ```
 
+Compose waits for the ingestion worker to answer a queue ping.
 The smoke test creates an isolated project, uploads the sample PDF and waits for
 the worker to index it. It queries the mock provider and reads the saved query
 back. Look for `"status": "ok"` and the project ID. Open [Projects](http://localhost:3000/projects)

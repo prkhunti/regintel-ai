@@ -118,6 +118,7 @@ def _get_or_ingest_document(
     uploaded = _upload_pdf(f"{api_url}/documents/upload", pdf_path, project_id)
     document_id = str(uploaded["id"])
     deadline = time.monotonic() + timeout_s
+    status = "pending"
     while time.monotonic() < deadline:
         document = _request_json(
             "GET", f"{api_url}/documents/{document_id}?project_id={project_id}"
@@ -128,9 +129,9 @@ def _get_or_ingest_document(
                 raise RuntimeError("Ingestion completed without producing chunks")
             return document_id
         if status == "failed":
-            raise RuntimeError(f"Document ingestion failed: {json.dumps(document)}")
+            raise RuntimeError(f"Document {document_id} failed ingestion. Check the worker logs.")
         time.sleep(2)
-    raise TimeoutError(f"Document {document_id} did not finish ingestion")
+    raise TimeoutError(f"Document {document_id} timed out in state {status}. Check the worker logs.")
 
 
 def main() -> int:

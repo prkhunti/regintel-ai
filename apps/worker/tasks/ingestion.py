@@ -102,6 +102,8 @@ def _run_pipeline(task: _IngestionTask, doc_uuid: UUID) -> dict:
 
     with get_db() as db:
         doc = _load_document(db, doc_uuid)
+        if doc.status == ProcessingStatus.COMPLETE:
+            return {"document_id": str(doc_uuid), "skipped": True}
         _set_status(db, doc, ProcessingStatus.PROCESSING)
 
         # ── 1. Parse ──────────────────────────────────────────────────────────
@@ -198,14 +200,11 @@ def _save_bm25_index(chunk_ids: list[str], texts: list[str], doc_uuid: UUID) -> 
 
 def _load_document(db: Session, doc_uuid: UUID):
     from apps.api.app.models import Document
-    from packages.schemas.common import ProcessingStatus
 
-    doc = db.get(Document, doc_uuid)
+    # Serialize redeliveries for the same upload until the ingestion transaction commits.
+    doc = db.get(Document, doc_uuid, with_for_update=True)
     if doc is None:
         raise ValueError(f"Document {doc_uuid} not found")
-    if doc.status == ProcessingStatus.COMPLETE:
-        logger.warning("Document %s already processed — skipping", doc_uuid)
-        raise ValueError("Document already processed")
     return doc
 
 
@@ -222,8 +221,8 @@ def _mark_failed(doc_uuid: UUID, reason: str) -> None:
         from packages.schemas.common import ProcessingStatus
 
         with get_db() as db:
-            doc = db.get(Document, doc_uuid)
-            if doc:
+            doc = db.get(Document, doc_uuid, with_for_update=True)
+            if doc and doc.status != ProcessingStatus.COMPLETE:
                 doc.status = ProcessingStatus.FAILED
                 doc.metadata_["failure_reason"] = reason
                 db.commit()

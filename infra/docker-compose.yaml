@@ -115,6 +115,12 @@ services:
       EMBEDDING_DIM: ${EMBEDDING_DIM:-1536}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     command: celery -A tasks.celery_app worker --loglevel=info --concurrency=4 -Q ingestion,celery
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A tasks.celery_app inspect ping --destination celery@$$HOSTNAME --timeout 5"]
+      interval: 15s
+      timeout: 10s
+      start_period: 10s
+      retries: 4
     depends_on:
       db:
         condition: service_healthy

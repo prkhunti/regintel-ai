@@ -38,7 +38,8 @@ api = [
     "pydantic-settings==2.10.1",
     # ── Task queue (send only) ────────────────────────────────────────────────
     "celery==5.4.0",
-    "redis==5.1.1",
+    "kombu==5.7.0",
+    "redis==6.4.0",
     # ── LLM clients ──────────────────────────────────────────────────────────
     "openai==1.109.1",
     "anthropic==0.34.2",
@@ -53,7 +54,8 @@ api = [
 worker = [
     # ── Task queue ────────────────────────────────────────────────────────────
     "celery==5.4.0",
-    "redis==5.1.1",
+    "kombu==5.7.0",
+    "redis==6.4.0",
     # ── Database (sync driver for Celery tasks) ───────────────────────────────
     "sqlalchemy==2.0.35",
     "psycopg2-binary==2.9.9",
