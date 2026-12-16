@@ -36,7 +36,9 @@ services:
 
   # ── Optional local LLM runtime ───────────────────────────────────────────────
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.32.3
+    environment:
+      OLLAMA_NO_CLOUD: "1"
     profiles: ["local-llm"]
     restart: unless-stopped
     volumes:
@@ -50,7 +52,7 @@ services:
       retries: 20
 
   ollama-pull:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.32.3
     profiles: ["local-llm"]
     restart: "no"
     environment:

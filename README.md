@@ -4,6 +4,7 @@ Audit-ready clinical document intelligence with evidence-grounded answers and a
 real, no-API-key local Qwen test path.
 
 [![CI](https://github.com/prkhunti/regintel-ai/actions/workflows/ci.yaml/badge.svg)](https://github.com/prkhunti/regintel-ai/actions/workflows/ci.yaml)
+[![Local Qwen retrieval](https://github.com/prkhunti/regintel-ai/actions/workflows/qwen.yaml/badge.svg)](https://github.com/prkhunti/regintel-ai/actions/workflows/qwen.yaml)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)](infra/docker-compose.yaml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -133,6 +134,16 @@ Compose now uses the `regintel-ai` project name. If upgrading, set
 `COMPOSE_PROJECT_NAME` to your previous project name to reuse its volumes.
 
 ## Quick Start: Real Local Qwen
+
+To test without installing anything locally, open [Local Qwen retrieval](https://github.com/prkhunti/regintel-ai/actions/workflows/qwen.yaml)
+in GitHub Actions and select **Run workflow** on `main`. You need write access
+to run it, or you can use your own fork with Actions enabled. The workflow runs
+`qwen2.5:1.5b-instruct` through Ollama on the runner with cloud inference
+disabled. It uses no hosted API keys. Regular push CI stays offline for inference.
+
+The run uploads the bundled sample PDF, waits for ingestion and queries the
+document with local hashing embeddings and Qwen. It checks for a cited answer
+or a refusal, reads back the saved query and checks the web proxy and projects page.
 
 ### Prerequisites
 
